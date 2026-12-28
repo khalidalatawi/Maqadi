@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f766e" />
-  <title>مقاضي — سلة العائلة</title>
+  <title>مقاضي — v99</title>
   <style>
     :root {
       --primary: #0f766e;
@@ -23,266 +23,102 @@
       font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 88px;
+      padding-bottom: 92px;
     }
     header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: var(--primary);
-      color: #fff;
-      padding: 14px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      position: sticky; top: 0; z-index: 20;
+      background: var(--primary); color: #fff;
+      padding: 14px 16px; display: flex; align-items: center; justify-content: space-between;
     }
-    header h1 { margin: 0; font-size: 1.2rem; font-weight: 700; }
+    header h1 { margin: 0; font-size: 1.15rem; }
     .sync-badge {
-      font-size: 0.78rem;
-      background: rgba(255,255,255,0.18);
-      padding: 4px 10px;
-      border-radius: 999px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
+      font-size: 0.78rem; background: rgba(255,255,255,0.2);
+      padding: 4px 10px; border-radius: 999px; display: flex; align-items: center; gap: 6px;
     }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
     .dot.offline { background: #fbbf24; }
 
     .cats {
-      display: none;
-      gap: 8px;
-      overflow-x: auto;
-      padding: 12px 14px;
-      background: var(--card);
-      border-bottom: 1px solid var(--border);
-      scrollbar-width: none;
+      display: flex; gap: 8px; overflow-x: auto; padding: 12px 14px;
+      background: var(--card); border-bottom: 1px solid var(--border); scrollbar-width: none;
     }
-    .cats.show { display: flex; }
     .cats::-webkit-scrollbar { display: none; }
     .cat-btn {
-      flex: 0 0 auto;
-      border: 1px solid var(--border);
-      background: #f9fafb;
-      color: var(--text);
-      padding: 7px 14px;
-      border-radius: 999px;
-      font-size: 0.88rem;
-      font-weight: 600;
-      cursor: pointer;
+      flex: 0 0 auto; border: 1px solid var(--border); background: #f9fafb; color: var(--text);
+      padding: 7px 14px; border-radius: 999px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
     }
-    .cat-btn.active {
-      background: var(--primary);
-      color: #fff;
-      border-color: var(--primary);
-    }
+    .cat-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
-    .container { padding: 14px; max-width: 900px; margin: 0 auto; }
-    .view { display: none; }
-    .view.active { display: block; }
+    .container { padding: 14px; max-width: 920px; margin: 0 auto; }
+    .is-hidden { display: none !important; }
 
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-      gap: 10px;
-    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 10px; }
     .item-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 8px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-      transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      position: relative; background: var(--card); border: 1.5px solid var(--border);
+      border-radius: 14px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+      transition: transform 0.14s ease, background-color 0.25s ease, border-color 0.25s ease;
     }
-    .item-card.in-cart {
-      border-color: var(--primary);
-      background: #f0fdfa;
+    .item-card.in-cart { border-color: var(--primary); background: #f0fdfa; }
+    .item-card.flash {
+      transform: scale(0.95);
+      background: #99f6e4 !important;
+      border-color: #0d9488 !important;
+      box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.35);
     }
-    .item-card.pulse {
-      transform: scale(0.96);
-      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.35);
+    .card-badge {
+      position: absolute; top: 6px; left: 6px;
+      background: var(--primary); color: #fff; font-size: 0.75rem; font-weight: 800;
+      padding: 2px 7px; border-radius: 999px;
     }
     .tap-area {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      cursor: pointer;
-      background: none;
-      border: none;
-      padding: 0;
-      color: inherit;
+      width: 100%; border: none; background: none; padding: 0; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 4px; color: inherit;
     }
-    .icon-box {
-      font-size: 2rem;
-      line-height: 1;
-      height: 44px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .icon-box img { width: 42px; height: 42px; object-fit: cover; border-radius: 8px; }
-    .item-name { font-weight: 700; font-size: 0.9rem; text-align: center; }
+    .icon-box { font-size: 2rem; height: 42px; display: flex; align-items: center; justify-content: center; }
+    .item-name { font-weight: 700; font-size: 0.9rem; }
     select.unit-sel {
-      width: 100%;
-      font-size: 0.75rem;
-      padding: 4px 6px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--text);
+      width: 100%; font-size: 0.76rem; padding: 5px 6px; border-radius: 8px;
+      border: 1px solid var(--border); background: #fff;
     }
-    .qty-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      gap: 4px;
-      margin-top: 2px;
-    }
-    .qty-btn {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      border: none;
-      font-size: 1.05rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
+    .qty-row { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 4px; }
+    .qty-btn { width: 32px; height: 32px; border-radius: 8px; border: none; font-size: 1.1rem; font-weight: 800; cursor: pointer; }
     .qty-btn.plus { background: var(--primary); color: #fff; }
     .qty-btn.minus { background: #e5e7eb; color: var(--text); }
-    .qty-num { font-weight: 800; font-size: 0.95rem; min-width: 22px; text-align: center; }
+    .qty-num { font-weight: 800; font-size: 0.95rem; }
 
-    .list-group {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      margin-bottom: 12px;
-      overflow: hidden;
-    }
-    .list-group-title {
-      background: #f9fafb;
-      padding: 8px 14px;
-      font-weight: 700;
-      font-size: 0.88rem;
-      color: var(--primary-dark);
-      border-bottom: 1px solid var(--border);
-    }
-    .list-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--border);
-      gap: 10px;
-    }
+    .list-group { background: var(--card); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 12px; overflow: hidden; }
+    .list-group-title { background: #f9fafb; padding: 8px 14px; font-weight: 700; color: var(--primary-dark); border-bottom: 1px solid var(--border); }
+    .list-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--border); gap: 10px; }
     .list-row:last-child { border-bottom: none; }
     .list-left { display: flex; align-items: center; gap: 10px; flex: 1; cursor: pointer; }
-    .list-left input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--primary); }
+    .list-left input { width: 20px; height: 20px; accent-color: var(--primary); }
     .checked-text { text-decoration: line-through; color: var(--muted); }
-    .badge {
-      background: var(--primary-light);
-      color: var(--primary-dark);
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .actions-bar {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
-    }
-    .btn {
-      border: none;
-      border-radius: 10px;
-      padding: 10px 14px;
-      font-weight: 700;
-      font-size: 0.88rem;
-      cursor: pointer;
-    }
+    .badge { background: var(--primary-light); color: var(--primary-dark); padding: 3px 9px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
+    .actions-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .btn { border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-danger { background: #fee2e2; color: var(--danger); }
     .btn-muted { background: #e5e7eb; color: var(--text); }
 
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 12px;
-    }
-    .card h3 { margin: 0 0 10px; font-size: 1rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
     .field { margin-bottom: 10px; }
     .field label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 4px; }
-    .field input, .field select {
-      width: 100%;
-      padding: 9px 11px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      font-size: 0.92rem;
-    }
+    .field input, .field select { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); }
 
     nav.bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: var(--card);
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      z-index: 30;
+      position: fixed; bottom: 0; left: 0; right: 0; background: var(--card);
+      border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(3, 1fr); z-index: 30;
     }
-    .nav-btn {
-      border: none;
-      background: none;
-      padding: 10px 6px 12px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 3px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: var(--muted);
-      cursor: pointer;
-    }
+    .nav-btn { border: none; background: none; padding: 10px 6px 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 0.8rem; font-weight: 700; color: var(--muted); cursor: pointer; }
     .nav-btn.active { color: var(--primary); background: #f0fdfa; }
     .empty { text-align: center; color: var(--muted); padding: 36px 16px; }
+
     #toast {
-      position: fixed;
-      bottom: 82px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #111827;
-      color: #fff;
-      padding: 8px 16px;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s;
-      z-index: 50;
-      white-space: nowrap;
+      position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%);
+      background: #111827; color: #fff; padding: 9px 16px; border-radius: 999px;
+      font-size: 0.86rem; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 50;
     }
-    #errBar {
-      display: none;
-      background: #fef2f2;
-      color: #991b1b;
-      border-bottom: 1px solid #fecaca;
-      padding: 8px 12px;
-      font-size: 0.8rem;
-      text-align: center;
-    }
+    #errBar { display: none; background: #fef2f2; color: #991b1b; padding: 8px 12px; font-size: 0.8rem; text-align: center; }
   </style>
 </head>
 <body>
@@ -295,29 +131,20 @@
     </div>
   </header>
 
-  <div id="categoryBar" class="cats show"></div>
+  <div id="categoryBar" class="cats"></div>
 
   <main class="container">
-    <section id="view-order" class="view active"></section>
-    <section id="view-list" class="view"></section>
-    <section id="view-settings" class="view"></section>
+    <section id="view-order"></section>
+    <section id="view-list" class="is-hidden"></section>
+    <section id="view-settings" class="is-hidden"></section>
   </main>
 
   <div id="toast"></div>
 
   <nav class="bottom-nav">
-    <button type="button" class="nav-btn active" data-tab="order">
-      <span>🧺</span>
-      <span>الطلب</span>
-    </button>
-    <button type="button" class="nav-btn" data-tab="list">
-      <span>📋</span>
-      <span id="listTabLabel">لستة المقاضي (0)</span>
-    </button>
-    <button type="button" class="nav-btn" data-tab="settings">
-      <span>⚙️</span>
-      <span>الإعدادات</span>
-    </button>
+    <button type="button" class="nav-btn active" data-tab="order"><span>🧺</span><span>الطلب</span></button>
+    <button type="button" class="nav-btn" data-tab="list"><span>📋</span><span id="listTabLabel">لستة المقاضي (0/0)</span></button>
+    <button type="button" class="nav-btn" data-tab="settings"><span>⚙️</span><span>الإعدادات</span></button>
   </nav>
 
   <script type="module">
@@ -325,12 +152,8 @@
     import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const errBar = document.getElementById("errBar");
-    function showError(msg) {
-      errBar.textContent = msg;
-      errBar.style.display = "block";
-    }
-    window.addEventListener("error", (e) => showError("خطأ واجهة: " + (e.message || "غير معروف")));
-    window.addEventListener("unhandledrejection", (e) => showError("خطأ اتصال: " + (e.reason?.message || e.reason || "")));
+    const showErr = (m) => { errBar.textContent = m; errBar.style.display = "block"; };
+    window.addEventListener("error", (e) => showErr("خطأ: " + e.message));
 
     const firebaseConfig = {
       apiKey: "AIzaSyARszv5_WTedPJAo1Y8ejqHuWpmv8Gwdbg",
@@ -359,15 +182,11 @@
       { id: "tissue", name: "مناديل", icon: "🧻", category: "منظفات", units: ["شدة", "كرتون"] }
     ];
 
-    let state = {
-      categories: [...DEFAULT_CATEGORIES],
-      products: [...DEFAULT_PRODUCTS],
-      cart: []
-    };
+    let state = { categories: [...DEFAULT_CATEGORIES], products: [...DEFAULT_PRODUCTS], cart: [] };
     let activeTab = "order";
     let activeCategory = "الكل";
     let selectedUnits = {};
-    let pulsedId = null;
+    let flashedId = null;
     let isSaving = false;
     let toastTimer = null;
 
@@ -379,384 +198,231 @@
     const viewSettings = document.getElementById("view-settings");
     const listTabLabel = document.getElementById("listTabLabel");
 
-    function showToast(msg) {
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const docRef = doc(db, "maqadi", "shared_data");
+
+    function toast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.style.opacity = "1";
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { el.style.opacity = "0"; }, 1400);
-    }
-
-    let db = null;
-    let docRef = null;
-    try {
-      const app = initializeApp(firebaseConfig);
-      db = getFirestore(app);
-      docRef = doc(db, "maqadi", "shared_data");
-    } catch (e) {
-      showError("تعذر تهيئة Firebase: " + e.message);
+      toastTimer = setTimeout(() => { el.style.opacity = "0"; }, 1300);
     }
 
     async function saveCloud() {
-      if (!docRef) return;
       isSaving = true;
       syncText.textContent = "جاري الحفظ...";
       try {
-        await setDoc(docRef, {
-          categories: state.categories,
-          products: state.products,
-          cart: state.cart,
-          updatedAt: Date.now()
-        }, { merge: true });
+        await setDoc(docRef, { categories: state.categories, products: state.products, cart: state.cart, updatedAt: Date.now() }, { merge: true });
         syncDot.classList.remove("offline");
         syncText.textContent = "متزامن";
       } catch (e) {
-        syncText.textContent = "خطأ حفظ";
         syncDot.classList.add("offline");
-        showError("فشل الحفظ السحابي: " + e.message);
+        syncText.textContent = "خطأ حفظ";
+        showErr("فشل الحفظ: " + e.message);
       } finally {
-        setTimeout(() => { isSaving = false; }, 500);
+        setTimeout(() => { isSaving = false; }, 450);
       }
     }
 
-    if (docRef) {
-      onSnapshot(docRef, (snap) => {
-        if (isSaving) return;
-        syncDot.classList.remove("offline");
-        syncText.textContent = "متزامن";
-        if (!snap.exists()) {
-          saveCloud();
-          render();
-          return;
-        }
-        const data = snap.data() || {};
-        const hasProducts = Array.isArray(data.products) && data.products.length > 0;
-        const hasCategories = Array.isArray(data.categories) && data.categories.length > 0;
-
-        state.products = hasProducts ? data.products : [...DEFAULT_PRODUCTS];
-        state.categories = hasCategories ? data.categories : [...DEFAULT_CATEGORIES];
-        state.cart = Array.isArray(data.cart) ? data.cart : [];
-
-        for (const p of state.products) {
-          if (p.category && !state.categories.includes(p.category)) state.categories.push(p.category);
-        }
-        if (!hasProducts || !hasCategories) saveCloud();
-        render();
-      }, (err) => {
-        syncDot.classList.add("offline");
-        syncText.textContent = "غير متصل";
-        showError("تعذر الاتصال بـ Firestore: " + err.message);
-        render();
-      });
-    }
-
-    function getUnit(product) {
-      return selectedUnits[product.id] || (product.units && product.units[0]) || "حبة";
-    }
-
-    function switchTab(tab) {
-      activeTab = tab;
-      document.querySelectorAll(".nav-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.tab === tab);
-      });
-      viewOrder.classList.toggle("active", tab === "order");
-      viewList.classList.toggle("active", tab === "list");
-      viewSettings.classList.toggle("active", tab === "settings");
-      catBar.classList.toggle("show", tab === "order");
+    onSnapshot(docRef, (snap) => {
+      if (isSaving) return;
+      syncDot.classList.remove("offline");
+      syncText.textContent = "متزامن";
+      if (!snap.exists()) { saveCloud(); render(); return; }
+      const d = snap.data() || {};
+      const hasP = Array.isArray(d.products) && d.products.length > 0;
+      const hasC = Array.isArray(d.categories) && d.categories.length > 0;
+      state.products = hasP ? d.products : [...DEFAULT_PRODUCTS];
+      state.categories = hasC ? d.categories : [...DEFAULT_CATEGORIES];
+      state.cart = Array.isArray(d.cart) ? d.cart : [];
+      state.products.forEach((p) => { if (p.category && !state.categories.includes(p.category)) state.categories.push(p.category); });
+      if (!hasP || !hasC) saveCloud();
       render();
-    }
-
-    document.querySelectorAll(".nav-btn").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    }, (e) => {
+      syncDot.classList.add("offline");
+      syncText.textContent = "غير متصل";
+      showErr("Firestore: " + e.message);
+      render();
     });
 
+    function getUnit(p) { return selectedUnits[p.id] || (p.units && p.units[0]) || "حبة"; }
+
+    function setTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      viewOrder.classList.toggle("is-hidden", tab !== "order");
+      viewList.classList.toggle("is-hidden", tab !== "list");
+      viewSettings.classList.toggle("is-hidden", tab !== "settings");
+      catBar.classList.toggle("is-hidden", tab !== "order");
+      render();
+    }
+
+    document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+
     function adjustQty(productId, delta) {
-      const product = state.products.find((p) => p.id === productId);
-      if (!product) return;
-      const unit = getUnit(product);
+      const p = state.products.find((x) => x.id === productId);
+      if (!p) return;
+      const unit = getUnit(p);
       const key = `${productId}__${unit}`;
       const idx = state.cart.findIndex((c) => c.key === key);
-
       if (idx === -1 && delta > 0) {
-        state.cart.push({
-          key,
-          productId,
-          name: product.name,
-          icon: product.icon || "🛍️",
-          category: product.category || "عام",
-          unit,
-          qty: delta,
-          checked: false
-        });
+        state.cart.push({ key, productId, name: p.name, icon: p.icon || "🛍️", category: p.category || "عام", unit, qty: delta, checked: false });
       } else if (idx !== -1) {
-        const nextQty = state.cart[idx].qty + delta;
-        if (nextQty <= 0) state.cart.splice(idx, 1);
-        else {
-          state.cart[idx].qty = nextQty;
-          state.cart[idx].checked = false;
-        }
+        const next = state.cart[idx].qty + delta;
+        if (next <= 0) state.cart.splice(idx, 1);
+        else { state.cart[idx].qty = next; state.cart[idx].checked = false; }
       }
-
-      pulsedId = productId;
-      if (delta > 0) showToast(`تمت إضافة ${product.name} (${unit})`);
+      flashedId = productId;
+      if (delta > 0) toast(`تمت إضافة ${p.name} (${unit})`);
       render();
-      setTimeout(() => {
-        pulsedId = null;
-        renderOrder();
-      }, 220);
+      setTimeout(() => { flashedId = null; if (activeTab === "order") renderOrder(); }, 350);
       saveCloud();
     }
 
-    function updateBadgeCount() {
-      const totalItems = state.cart.length;
-      const remaining = state.cart.filter((c) => !c.checked).length;
-      listTabLabel.textContent = `لستة المقاضي (${remaining}/${totalItems})`;
-    }
-
-    function renderCategories() {
+    function renderCats() {
       const cats = state.categories.includes("الكل") ? state.categories : ["الكل", ...state.categories];
       catBar.innerHTML = "";
-      cats.forEach((cat) => {
+      cats.forEach((c) => {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = `cat-btn ${cat === activeCategory ? "active" : ""}`;
-        btn.textContent = cat;
-        btn.addEventListener("click", () => {
-          activeCategory = cat;
-          render();
-        });
+        btn.className = `cat-btn ${c === activeCategory ? "active" : ""}`;
+        btn.textContent = c;
+        btn.addEventListener("click", () => { activeCategory = c; renderOrder(); });
         catBar.appendChild(btn);
       });
     }
 
     function renderOrder() {
-      const items = activeCategory === "الكل"
-        ? state.products
-        : state.products.filter((p) => p.category === activeCategory);
-
-      if (!items.length) {
-        viewOrder.innerHTML = `<div class="empty">لا توجد أصناف في هذا التصنيف.</div>`;
-        return;
-      }
-
+      const items = activeCategory === "الكل" ? state.products : state.products.filter((p) => p.category === activeCategory);
+      if (!items.length) { viewOrder.innerHTML = `<div class="empty">لا توجد أصناف في هذا التصنيف.</div>`; return; }
       const grid = document.createElement("div");
       grid.className = "grid";
-
       items.forEach((p) => {
         const unit = getUnit(p);
+        const totalForProduct = state.cart.filter((c) => c.productId === p.id).reduce((s, c) => s + c.qty, 0);
         const cartItem = state.cart.find((c) => c.key === `${p.id}__${unit}`);
         const qty = cartItem ? cartItem.qty : 0;
         const units = p.units && p.units.length ? p.units : ["حبة"];
 
         const card = document.createElement("div");
-        card.className = `item-card ${qty > 0 ? "in-cart" : ""} ${pulsedId === p.id ? "pulse" : ""}`;
+        card.className = `item-card ${totalForProduct > 0 ? "in-cart" : ""} ${flashedId === p.id ? "flash" : ""}`;
+
+        if (totalForProduct > 0) {
+          const badge = document.createElement("span");
+          badge.className = "card-badge";
+          badge.textContent = String(totalForProduct);
+          card.appendChild(badge);
+        }
 
         const tap = document.createElement("button");
-        tap.type = "button";
-        tap.className = "tap-area";
-        tap.innerHTML = `<div class="icon-box">${p.icon}</div><div class="item-name">${p.name}</div>`;
+        tap.type = "button"; tap.className = "tap-area";
+        tap.innerHTML = `<div class="icon-box">${p.icon || "🛍️"}</div><div class="item-name">${p.name}</div>`;
         tap.addEventListener("click", () => adjustQty(p.id, 1));
 
         const sel = document.createElement("select");
         sel.className = "unit-sel";
         units.forEach((u) => {
           const opt = document.createElement("option");
-          opt.value = u;
-          opt.textContent = u;
-          if (u === unit) opt.selected = true;
+          opt.value = u; opt.textContent = u; if (u === unit) opt.selected = true;
           sel.appendChild(opt);
         });
-        sel.addEventListener("change", () => {
-          selectedUnits[p.id] = sel.value;
-          renderOrder();
-        });
+        sel.addEventListener("change", () => { selectedUnits[p.id] = sel.value; renderOrder(); });
 
-        const row = document.createElement("div");
-        row.className = "qty-row";
-
-        const minus = document.createElement("button");
-        minus.type = "button";
-        minus.className = "qty-btn minus";
-        minus.textContent = "-";
+        const row = document.createElement("div"); row.className = "qty-row";
+        const minus = document.createElement("button"); minus.type = "button"; minus.className = "qty-btn minus"; minus.textContent = "-";
         minus.addEventListener("click", () => adjustQty(p.id, -1));
-
-        const num = document.createElement("span");
-        num.className = "qty-num";
-        num.textContent = String(qty);
-
-        const plus = document.createElement("button");
-        plus.type = "button";
-        plus.className = "qty-btn plus";
-        plus.textContent = "+";
+        const num = document.createElement("span"); num.className = "qty-num"; num.textContent = String(qty);
+        const plus = document.createElement("button"); plus.type = "button"; plus.className = "qty-btn plus"; plus.textContent = "+";
         plus.addEventListener("click", () => adjustQty(p.id, 1));
 
         row.append(minus, num, plus);
         card.append(tap, sel, row);
         grid.appendChild(card);
       });
-
       viewOrder.replaceChildren(grid);
     }
 
     function renderList() {
-      if (!state.cart.length) {
-        viewList.innerHTML = `<div class="empty">لا توجد طلبات حالياً في لستة المقاضي.</div>`;
-        return;
-      }
-
-      const bar = document.createElement("div");
-      bar.className = "actions-bar";
-
-      const clearCheckedBtn = document.createElement("button");
-      clearCheckedBtn.type = "button";
-      clearCheckedBtn.className = "btn btn-muted";
-      clearCheckedBtn.textContent = "مسح المشطوب";
-      clearCheckedBtn.addEventListener("click", () => {
-        state.cart = state.cart.filter((c) => !c.checked);
-        render();
-        saveCloud();
-      });
-
-      const clearAllBtn = document.createElement("button");
-      clearAllBtn.type = "button";
-      clearAllBtn.className = "btn btn-danger";
-      clearAllBtn.textContent = "تفريغ الكل";
-      clearAllBtn.addEventListener("click", () => {
-        state.cart = [];
-        render();
-        saveCloud();
-      });
-
-      bar.append(clearCheckedBtn, clearAllBtn);
+      if (!state.cart.length) { viewList.innerHTML = `<div class="empty">لا توجد طلبات حالياً في لستة المقاضي.</div>`; return; }
+      const bar = document.createElement("div"); bar.className = "actions-bar";
+      const clearChecked = document.createElement("button"); clearChecked.type = "button"; clearChecked.className = "btn btn-muted"; clearChecked.textContent = "مسح المشطوب";
+      clearChecked.addEventListener("click", () => { state.cart = state.cart.filter((c) => !c.checked); render(); saveCloud(); });
+      const clearAll = document.createElement("button"); clearAll.type = "button"; clearAll.className = "btn btn-danger"; clearAll.textContent = "تفريغ الكل";
+      clearAll.addEventListener("click", () => { state.cart = []; render(); saveCloud(); });
+      bar.append(clearChecked, clearAll);
 
       const grouped = {};
-      state.cart.forEach((item) => {
-        const g = item.category || "عام";
-        if (!grouped[g]) grouped[g] = [];
-        grouped[g].push(item);
-      });
-
+      state.cart.forEach((c) => { const g = c.category || "عام"; (grouped[g] = grouped[g] || []).push(c); });
       const nodes = [bar];
       Object.entries(grouped).forEach(([cat, rows]) => {
-        const group = document.createElement("div");
-        group.className = "list-group";
-        const title = document.createElement("div");
-        title.className = "list-group-title";
-        title.textContent = cat;
-        group.appendChild(title);
-
+        const grp = document.createElement("div"); grp.className = "list-group";
+        grp.innerHTML = `<div class="list-group-title">${cat}</div>`;
         rows.forEach((r) => {
-          const row = document.createElement("div");
-          row.className = "list-row";
-
-          const left = document.createElement("label");
-          left.className = "list-left";
-
-          const cb = document.createElement("input");
-          cb.type = "checkbox";
-          cb.checked = Boolean(r.checked);
-          cb.addEventListener("change", () => {
-            r.checked = cb.checked;
-            render();
-            saveCloud();
-          });
-
-          const txt = document.createElement("span");
-          txt.className = r.checked ? "checked-text" : "";
-          txt.textContent = `${r.icon} ${r.name}`;
-
+          const row = document.createElement("div"); row.className = "list-row";
+          const left = document.createElement("label"); left.className = "list-left";
+          const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = Boolean(r.checked);
+          cb.addEventListener("change", () => { r.checked = cb.checked; render(); saveCloud(); });
+          const txt = document.createElement("span"); txt.className = r.checked ? "checked-text" : ""; txt.textContent = `${r.icon || "🛍️"} ${r.name}`;
           left.append(cb, txt);
-
-          const badge = document.createElement("span");
-          badge.className = "badge";
-          badge.textContent = `${r.qty} ${r.unit}`;
-
-          row.append(left, badge);
-          group.appendChild(row);
+          const badge = document.createElement("span"); badge.className = "badge"; badge.textContent = `${r.qty} ${r.unit}`;
+          row.append(left, badge); grp.appendChild(row);
         });
-
-        nodes.push(group);
+        nodes.push(grp);
       });
-
       viewList.replaceChildren(...nodes);
     }
 
     function renderSettings() {
-      const catOptions = state.categories.filter((c) => c !== "الكل");
+      const catOpts = state.categories.filter((c) => c !== "الكل");
       viewSettings.innerHTML = `
-        <div class="card">
-          <h3>إضافة تصنيف جديد</h3>
-          <div style="display:flex;gap:8px;">
-            <input id="newCatName" placeholder="مثال: مخبوزات أو مشروبات" style="flex:1;padding:9px 11px;border-radius:10px;border:1px solid var(--border);" />
-            <button id="addCatBtn" type="button" class="btn btn-primary">إضافة</button>
-          </div>
-        </div>
-        <form id="addProdForm" class="card">
-          <h3>إضافة صنف جديد</h3>
-          <div class="field"><label>اسم الصنف</label><input id="prodName" required placeholder="مثال: لبن" /></div>
-          <div class="field"><label>أيقونة (إيموجي)</label><input id="prodIcon" placeholder="مثال: 🥛" /></div>
-          <div class="field"><label>التصنيف</label><select id="prodCat">${catOptions.map((c) => `<option value="${c}">${c}</option>`).join("")}</select></div>
-          <div class="field"><label>الوحدات (افصل بينها بفاصلة)</label><input id="prodUnits" placeholder="كيلو, كرتون صغير, ريال" /></div>
-          <button class="btn btn-primary" type="submit">حفظ الصنف</button>
+        <div class="card"><h3>إضافة تصنيف</h3><div style="display:flex;gap:8px;"><input id="newCat" placeholder="مثال: مشروبات" style="flex:1;padding:9px;border-radius:10px;border:1px solid var(--border);"/><button id="addCat" type="button" class="btn btn-primary">إضافة</button></div></div>
+        <form id="addProd" class="card"><h3>إضافة صنف</h3>
+          <div class="field"><label>الاسم</label><input id="pName" required placeholder="مثال: لبن" /></div>
+          <div class="field"><label>أيقونة</label><input id="pIcon" placeholder="🥛" /></div>
+          <div class="field"><label>التصنيف</label><select id="pCat">${catOpts.map((c) => `<option value="${c}">${c}</option>`).join("")}</select></div>
+          <div class="field"><label>الوحدات (فاصلة)</label><input id="pUnits" placeholder="كيلو, علبة" /></div>
+          <button class="btn btn-primary" type="submit">حفظ</button>
         </form>
-        <div class="card" id="prodListCard"><h3>الأصناف الحالية (${state.products.length})</h3></div>
+        <div class="card" id="pList"><h3>الأصناف (${state.products.length})</h3></div>
       `;
-
-      document.getElementById("addCatBtn").addEventListener("click", () => {
-        const inp = document.getElementById("newCatName");
-        const val = (inp.value || "").trim();
-        if (!val) return;
-        if (!state.categories.includes(val)) state.categories.push(val);
-        inp.value = "";
-        render();
-        saveCloud();
+      document.getElementById("addCat").addEventListener("click", () => {
+        const inp = document.getElementById("newCat"); const v = (inp.value || "").trim();
+        if (!v) return; if (!state.categories.includes(v)) state.categories.push(v);
+        inp.value = ""; render(); saveCloud();
       });
-
-      document.getElementById("addProdForm").addEventListener("submit", (e) => {
+      document.getElementById("addProd").addEventListener("submit", (e) => {
         e.preventDefault();
-        const name = document.getElementById("prodName").value.trim();
-        const icon = document.getElementById("prodIcon").value.trim() || "🛍️";
-        const category = document.getElementById("prodCat").value;
-        const unitsRaw = document.getElementById("prodUnits").value.trim();
-        const units = unitsRaw ? unitsRaw.split(",").map((s) => s.trim()).filter(Boolean) : ["حبة"];
+        const name = document.getElementById("pName").value.trim();
+        const icon = document.getElementById("pIcon").value.trim() || "🛍️";
+        const category = document.getElementById("pCat").value;
+        const units = (document.getElementById("pUnits").value || "").split(",").map((s) => s.trim()).filter(Boolean);
         if (!name) return;
-        state.products.push({ id: "p_" + Date.now(), name, icon, category, units });
-        showToast(`تم حفظ ${name}`);
-        render();
-        saveCloud();
+        state.products.push({ id: "p_" + Date.now(), name, icon, category, units: units.length ? units : ["حبة"] });
+        toast(`تم حفظ ${name}`); render(); saveCloud();
       });
-
-      const listCard = document.getElementById("prodListCard");
+      const listEl = document.getElementById("pList");
       state.products.forEach((p) => {
-        const row = document.createElement("div");
-        row.className = "list-row";
-        const info = document.createElement("span");
-        info.textContent = `${p.icon} ${p.name} (${p.category})`;
-        const del = document.createElement("button");
-        del.type = "button";
-        del.className = "btn btn-danger";
-        del.style.padding = "6px 10px";
-        del.style.fontSize = "0.78rem";
-        del.textContent = "حذف";
-        del.addEventListener("click", () => {
-          state.products = state.products.filter((item) => item.id !== p.id);
-          render();
-          saveCloud();
-        });
-        row.append(info, del);
-        listCard.appendChild(row);
+        const row = document.createElement("div"); row.className = "list-row";
+        row.innerHTML = `<span>${p.icon || "🛍️"} ${p.name} <small style="color:var(--muted)">(${p.category})</small></span>`;
+        const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-danger"; del.style.padding = "6px 10px"; del.textContent = "حذف";
+        del.addEventListener("click", () => { state.products = state.products.filter((x) => x.id !== p.id); render(); saveCloud(); });
+        row.appendChild(del); listEl.appendChild(row);
       });
     }
 
     function render() {
-      updateBadgeCount();
-      renderCategories();
+      const total = state.cart.length;
+      const rem = state.cart.filter((c) => !c.checked).length;
+      listTabLabel.textContent = `لستة المقاضي (${rem}/${total})`;
+      renderCats();
       if (activeTab === "order") renderOrder();
       else if (activeTab === "list") renderList();
       else renderSettings();
     }
 
-    render();
+    setTab("order");
   </script>
 </body>
 </html>
