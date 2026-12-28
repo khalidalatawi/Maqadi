@@ -23,7 +23,7 @@
       font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 84px;
+      padding-bottom: 88px;
     }
     header {
       position: sticky;
@@ -51,7 +51,7 @@
     .dot.offline { background: #fbbf24; }
 
     .cats {
-      display: flex;
+      display: none;
       gap: 8px;
       overflow-x: auto;
       padding: 12px 14px;
@@ -59,6 +59,7 @@
       border-bottom: 1px solid var(--border);
       scrollbar-width: none;
     }
+    .cats.show { display: flex; }
     .cats::-webkit-scrollbar { display: none; }
     .cat-btn {
       flex: 0 0 auto;
@@ -78,6 +79,9 @@
     }
 
     .container { padding: 14px; max-width: 900px; margin: 0 auto; }
+    .view { display: none; }
+    .view.active { display: block; }
+
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
@@ -92,12 +96,16 @@
       flex-direction: column;
       align-items: center;
       gap: 6px;
-      position: relative;
       box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.2s ease;
     }
     .item-card.in-cart {
       border-color: var(--primary);
       background: #f0fdfa;
+    }
+    .item-card.pulse {
+      transform: scale(0.96);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.35);
     }
     .tap-area {
       width: 100%;
@@ -247,11 +255,11 @@
       color: var(--muted);
       cursor: pointer;
     }
-    .nav-btn.active { color: var(--primary); }
+    .nav-btn.active { color: var(--primary); background: #f0fdfa; }
     .empty { text-align: center; color: var(--muted); padding: 36px 16px; }
     #toast {
       position: fixed;
-      bottom: 78px;
+      bottom: 82px;
       left: 50%;
       transform: translateX(-50%);
       background: #111827;
@@ -266,9 +274,19 @@
       z-index: 50;
       white-space: nowrap;
     }
+    #errBar {
+      display: none;
+      background: #fef2f2;
+      color: #991b1b;
+      border-bottom: 1px solid #fecaca;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
+  <div id="errBar"></div>
   <header>
     <h1>🛒 مقاضي</h1>
     <div class="sync-badge">
@@ -277,20 +295,26 @@
     </div>
   </header>
 
-  <div id="categoryBar" class="cats"></div>
-  <main id="app" class="container"></main>
+  <div id="categoryBar" class="cats show"></div>
+
+  <main class="container">
+    <section id="view-order" class="view active"></section>
+    <section id="view-list" class="view"></section>
+    <section id="view-settings" class="view"></section>
+  </main>
+
   <div id="toast"></div>
 
   <nav class="bottom-nav">
-    <button class="nav-btn active" data-tab="order" onclick="switchTab('order')">
+    <button type="button" class="nav-btn active" data-tab="order">
       <span>🧺</span>
       <span>الطلب</span>
     </button>
-    <button class="nav-btn" data-tab="list" onclick="switchTab('list')">
+    <button type="button" class="nav-btn" data-tab="list">
       <span>📋</span>
-      <span id="listTabLabel">لستة المقاضي</span>
+      <span id="listTabLabel">لستة المقاضي (0)</span>
     </button>
-    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+    <button type="button" class="nav-btn" data-tab="settings">
       <span>⚙️</span>
       <span>الإعدادات</span>
     </button>
@@ -299,6 +323,14 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const errBar = document.getElementById("errBar");
+    function showError(msg) {
+      errBar.textContent = msg;
+      errBar.style.display = "block";
+    }
+    window.addEventListener("error", (e) => showError("خطأ واجهة: " + (e.message || "غير معروف")));
+    window.addEventListener("unhandledrejection", (e) => showError("خطأ اتصال: " + (e.reason?.message || e.reason || "")));
 
     const firebaseConfig = {
       apiKey: "AIzaSyARszv5_WTedPJAo1Y8ejqHuWpmv8Gwdbg",
@@ -309,10 +341,6 @@
       appId: "1:792175205529:web:21983116045a9928b6ec08",
       measurementId: "G-L85ZY1L8LY"
     };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-    const docRef = doc(db, "maqadi", "shared_data");
 
     const DEFAULT_CATEGORIES = ["الكل", "ألبان ومخبوزات", "خضار وفواكه", "مواد غذائية", "لحوم وبيض", "منظفات"];
     const DEFAULT_PRODUCTS = [
@@ -339,22 +367,38 @@
     let activeTab = "order";
     let activeCategory = "الكل";
     let selectedUnits = {};
+    let pulsedId = null;
     let isSaving = false;
     let toastTimer = null;
 
     const syncDot = document.getElementById("syncDot");
     const syncText = document.getElementById("syncText");
+    const catBar = document.getElementById("categoryBar");
+    const viewOrder = document.getElementById("view-order");
+    const viewList = document.getElementById("view-list");
+    const viewSettings = document.getElementById("view-settings");
+    const listTabLabel = document.getElementById("listTabLabel");
 
     function showToast(msg) {
       const el = document.getElementById("toast");
-      if (!el) return;
       el.textContent = msg;
       el.style.opacity = "1";
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => { el.style.opacity = "0"; }, 1400);
     }
 
+    let db = null;
+    let docRef = null;
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+      docRef = doc(db, "maqadi", "shared_data");
+    } catch (e) {
+      showError("تعذر تهيئة Firebase: " + e.message);
+    }
+
     async function saveCloud() {
+      if (!docRef) return;
       isSaving = true;
       syncText.textContent = "جاري الحفظ...";
       try {
@@ -367,76 +411,71 @@
         syncDot.classList.remove("offline");
         syncText.textContent = "متزامن";
       } catch (e) {
-        console.error(e);
         syncText.textContent = "خطأ حفظ";
         syncDot.classList.add("offline");
+        showError("فشل الحفظ السحابي: " + e.message);
       } finally {
-        setTimeout(() => { isSaving = false; }, 400);
+        setTimeout(() => { isSaving = false; }, 500);
       }
     }
 
-    onSnapshot(docRef, (snap) => {
-      if (isSaving) return;
-      syncDot.classList.remove("offline");
-      syncText.textContent = "متزامن";
-
-      if (!snap.exists()) {
-        saveCloud();
-        render();
-        return;
-      }
-
-      const data = snap.data() || {};
-      const hasProducts = Array.isArray(data.products) && data.products.length > 0;
-      const hasCategories = Array.isArray(data.categories) && data.categories.length > 0;
-
-      state.products = hasProducts ? data.products : [...DEFAULT_PRODUCTS];
-      state.categories = hasCategories ? data.categories : [...DEFAULT_CATEGORIES];
-      state.cart = Array.isArray(data.cart) ? data.cart : [];
-
-      for (const p of state.products) {
-        if (p.category && !state.categories.includes(p.category)) {
-          state.categories.push(p.category);
+    if (docRef) {
+      onSnapshot(docRef, (snap) => {
+        if (isSaving) return;
+        syncDot.classList.remove("offline");
+        syncText.textContent = "متزامن";
+        if (!snap.exists()) {
+          saveCloud();
+          render();
+          return;
         }
-      }
+        const data = snap.data() || {};
+        const hasProducts = Array.isArray(data.products) && data.products.length > 0;
+        const hasCategories = Array.isArray(data.categories) && data.categories.length > 0;
 
-      if (!hasProducts || !hasCategories) {
-        saveCloud();
-      }
-      render();
-    }, (err) => {
-      console.error(err);
-      syncDot.classList.add("offline");
-      syncText.textContent = "غير متصل";
-      render();
-    });
+        state.products = hasProducts ? data.products : [...DEFAULT_PRODUCTS];
+        state.categories = hasCategories ? data.categories : [...DEFAULT_CATEGORIES];
+        state.cart = Array.isArray(data.cart) ? data.cart : [];
+
+        for (const p of state.products) {
+          if (p.category && !state.categories.includes(p.category)) state.categories.push(p.category);
+        }
+        if (!hasProducts || !hasCategories) saveCloud();
+        render();
+      }, (err) => {
+        syncDot.classList.add("offline");
+        syncText.textContent = "غير متصل";
+        showError("تعذر الاتصال بـ Firestore: " + err.message);
+        render();
+      });
+    }
 
     function getUnit(product) {
       return selectedUnits[product.id] || (product.units && product.units[0]) || "حبة";
     }
 
-    window.switchTab = function(tab) {
+    function switchTab(tab) {
       activeTab = tab;
-      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".nav-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tab);
+      });
+      viewOrder.classList.toggle("active", tab === "order");
+      viewList.classList.toggle("active", tab === "list");
+      viewSettings.classList.toggle("active", tab === "settings");
+      catBar.classList.toggle("show", tab === "order");
       render();
-    };
+    }
 
-    window.selectCategory = function(cat) {
-      activeCategory = cat;
-      render();
-    };
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
 
-    window.changeProductUnit = function(productId, unit) {
-      selectedUnits[productId] = unit;
-      render();
-    };
-
-    window.adjustQty = function(productId, delta) {
-      const product = state.products.find(p => p.id === productId);
+    function adjustQty(productId, delta) {
+      const product = state.products.find((p) => p.id === productId);
       if (!product) return;
       const unit = getUnit(product);
       const key = `${productId}__${unit}`;
-      const idx = state.cart.findIndex(c => c.key === key);
+      const idx = state.cart.findIndex((c) => c.key === key);
 
       if (idx === -1 && delta > 0) {
         state.cart.push({
@@ -457,191 +496,264 @@
           state.cart[idx].checked = false;
         }
       }
+
+      pulsedId = productId;
       if (delta > 0) showToast(`تمت إضافة ${product.name} (${unit})`);
       render();
+      setTimeout(() => {
+        pulsedId = null;
+        renderOrder();
+      }, 220);
       saveCloud();
-    };
+    }
 
-    window.toggleCheck = function(key) {
-      const item = state.cart.find(c => c.key === key);
-      if (!item) return;
-      item.checked = !item.checked;
-      render();
-      saveCloud();
-    };
-
-    window.clearChecked = function() {
-      state.cart = state.cart.filter(c => !c.checked);
-      render();
-      saveCloud();
-    };
-
-    window.clearAllCart = function() {
-      state.cart = [];
-      render();
-      saveCloud();
-    };
-
-    window.addCategory = function() {
-      const input = document.getElementById("newCatName");
-      const name = (input.value || "").trim();
-      if (!name) return;
-      if (!state.categories.includes(name)) state.categories.push(name);
-      input.value = "";
-      render();
-      saveCloud();
-    };
-
-    window.addProduct = function(e) {
-      e.preventDefault();
-      const name = document.getElementById("prodName").value.trim();
-      const icon = document.getElementById("prodIcon").value.trim() || "🛍️";
-      const category = document.getElementById("prodCat").value;
-      const unitsRaw = document.getElementById("prodUnits").value.trim();
-      const units = unitsRaw ? unitsRaw.split(",").map(s => s.trim()).filter(Boolean) : ["حبة"];
-      if (!name) return;
-      state.products.push({
-        id: "p_" + Date.now(),
-        name,
-        icon,
-        category,
-        units
-      });
-      e.target.reset();
-      showToast(`تم حفظ ${name}`);
-      render();
-      saveCloud();
-    };
-
-    window.deleteProduct = function(id) {
-      state.products = state.products.filter(p => p.id !== id);
-      render();
-      saveCloud();
-    };
+    function updateBadgeCount() {
+      const totalItems = state.cart.length;
+      const remaining = state.cart.filter((c) => !c.checked).length;
+      listTabLabel.textContent = `لستة المقاضي (${remaining}/${totalItems})`;
+    }
 
     function renderCategories() {
-      const bar = document.getElementById("categoryBar");
-      bar.style.display = activeTab === "order" ? "flex" : "none";
       const cats = state.categories.includes("الكل") ? state.categories : ["الكل", ...state.categories];
-      bar.innerHTML = cats.map(cat => `
-        <button class="cat-btn ${cat === activeCategory ? "active" : ""}" onclick="selectCategory('${cat.replace(/'/g, "\\'")}')">${cat}</button>
-      `).join("");
+      catBar.innerHTML = "";
+      cats.forEach((cat) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `cat-btn ${cat === activeCategory ? "active" : ""}`;
+        btn.textContent = cat;
+        btn.addEventListener("click", () => {
+          activeCategory = cat;
+          render();
+        });
+        catBar.appendChild(btn);
+      });
+    }
+
+    function renderOrder() {
+      const items = activeCategory === "الكل"
+        ? state.products
+        : state.products.filter((p) => p.category === activeCategory);
+
+      if (!items.length) {
+        viewOrder.innerHTML = `<div class="empty">لا توجد أصناف في هذا التصنيف.</div>`;
+        return;
+      }
+
+      const grid = document.createElement("div");
+      grid.className = "grid";
+
+      items.forEach((p) => {
+        const unit = getUnit(p);
+        const cartItem = state.cart.find((c) => c.key === `${p.id}__${unit}`);
+        const qty = cartItem ? cartItem.qty : 0;
+        const units = p.units && p.units.length ? p.units : ["حبة"];
+
+        const card = document.createElement("div");
+        card.className = `item-card ${qty > 0 ? "in-cart" : ""} ${pulsedId === p.id ? "pulse" : ""}`;
+
+        const tap = document.createElement("button");
+        tap.type = "button";
+        tap.className = "tap-area";
+        tap.innerHTML = `<div class="icon-box">${p.icon}</div><div class="item-name">${p.name}</div>`;
+        tap.addEventListener("click", () => adjustQty(p.id, 1));
+
+        const sel = document.createElement("select");
+        sel.className = "unit-sel";
+        units.forEach((u) => {
+          const opt = document.createElement("option");
+          opt.value = u;
+          opt.textContent = u;
+          if (u === unit) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        sel.addEventListener("change", () => {
+          selectedUnits[p.id] = sel.value;
+          renderOrder();
+        });
+
+        const row = document.createElement("div");
+        row.className = "qty-row";
+
+        const minus = document.createElement("button");
+        minus.type = "button";
+        minus.className = "qty-btn minus";
+        minus.textContent = "-";
+        minus.addEventListener("click", () => adjustQty(p.id, -1));
+
+        const num = document.createElement("span");
+        num.className = "qty-num";
+        num.textContent = String(qty);
+
+        const plus = document.createElement("button");
+        plus.type = "button";
+        plus.className = "qty-btn plus";
+        plus.textContent = "+";
+        plus.addEventListener("click", () => adjustQty(p.id, 1));
+
+        row.append(minus, num, plus);
+        card.append(tap, sel, row);
+        grid.appendChild(card);
+      });
+
+      viewOrder.replaceChildren(grid);
+    }
+
+    function renderList() {
+      if (!state.cart.length) {
+        viewList.innerHTML = `<div class="empty">لا توجد طلبات حالياً في لستة المقاضي.</div>`;
+        return;
+      }
+
+      const bar = document.createElement("div");
+      bar.className = "actions-bar";
+
+      const clearCheckedBtn = document.createElement("button");
+      clearCheckedBtn.type = "button";
+      clearCheckedBtn.className = "btn btn-muted";
+      clearCheckedBtn.textContent = "مسح المشطوب";
+      clearCheckedBtn.addEventListener("click", () => {
+        state.cart = state.cart.filter((c) => !c.checked);
+        render();
+        saveCloud();
+      });
+
+      const clearAllBtn = document.createElement("button");
+      clearAllBtn.type = "button";
+      clearAllBtn.className = "btn btn-danger";
+      clearAllBtn.textContent = "تفريغ الكل";
+      clearAllBtn.addEventListener("click", () => {
+        state.cart = [];
+        render();
+        saveCloud();
+      });
+
+      bar.append(clearCheckedBtn, clearAllBtn);
+
+      const grouped = {};
+      state.cart.forEach((item) => {
+        const g = item.category || "عام";
+        if (!grouped[g]) grouped[g] = [];
+        grouped[g].push(item);
+      });
+
+      const nodes = [bar];
+      Object.entries(grouped).forEach(([cat, rows]) => {
+        const group = document.createElement("div");
+        group.className = "list-group";
+        const title = document.createElement("div");
+        title.className = "list-group-title";
+        title.textContent = cat;
+        group.appendChild(title);
+
+        rows.forEach((r) => {
+          const row = document.createElement("div");
+          row.className = "list-row";
+
+          const left = document.createElement("label");
+          left.className = "list-left";
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = Boolean(r.checked);
+          cb.addEventListener("change", () => {
+            r.checked = cb.checked;
+            render();
+            saveCloud();
+          });
+
+          const txt = document.createElement("span");
+          txt.className = r.checked ? "checked-text" : "";
+          txt.textContent = `${r.icon} ${r.name}`;
+
+          left.append(cb, txt);
+
+          const badge = document.createElement("span");
+          badge.className = "badge";
+          badge.textContent = `${r.qty} ${r.unit}`;
+
+          row.append(left, badge);
+          group.appendChild(row);
+        });
+
+        nodes.push(group);
+      });
+
+      viewList.replaceChildren(...nodes);
+    }
+
+    function renderSettings() {
+      const catOptions = state.categories.filter((c) => c !== "الكل");
+      viewSettings.innerHTML = `
+        <div class="card">
+          <h3>إضافة تصنيف جديد</h3>
+          <div style="display:flex;gap:8px;">
+            <input id="newCatName" placeholder="مثال: مخبوزات أو مشروبات" style="flex:1;padding:9px 11px;border-radius:10px;border:1px solid var(--border);" />
+            <button id="addCatBtn" type="button" class="btn btn-primary">إضافة</button>
+          </div>
+        </div>
+        <form id="addProdForm" class="card">
+          <h3>إضافة صنف جديد</h3>
+          <div class="field"><label>اسم الصنف</label><input id="prodName" required placeholder="مثال: لبن" /></div>
+          <div class="field"><label>أيقونة (إيموجي)</label><input id="prodIcon" placeholder="مثال: 🥛" /></div>
+          <div class="field"><label>التصنيف</label><select id="prodCat">${catOptions.map((c) => `<option value="${c}">${c}</option>`).join("")}</select></div>
+          <div class="field"><label>الوحدات (افصل بينها بفاصلة)</label><input id="prodUnits" placeholder="كيلو, كرتون صغير, ريال" /></div>
+          <button class="btn btn-primary" type="submit">حفظ الصنف</button>
+        </form>
+        <div class="card" id="prodListCard"><h3>الأصناف الحالية (${state.products.length})</h3></div>
+      `;
+
+      document.getElementById("addCatBtn").addEventListener("click", () => {
+        const inp = document.getElementById("newCatName");
+        const val = (inp.value || "").trim();
+        if (!val) return;
+        if (!state.categories.includes(val)) state.categories.push(val);
+        inp.value = "";
+        render();
+        saveCloud();
+      });
+
+      document.getElementById("addProdForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = document.getElementById("prodName").value.trim();
+        const icon = document.getElementById("prodIcon").value.trim() || "🛍️";
+        const category = document.getElementById("prodCat").value;
+        const unitsRaw = document.getElementById("prodUnits").value.trim();
+        const units = unitsRaw ? unitsRaw.split(",").map((s) => s.trim()).filter(Boolean) : ["حبة"];
+        if (!name) return;
+        state.products.push({ id: "p_" + Date.now(), name, icon, category, units });
+        showToast(`تم حفظ ${name}`);
+        render();
+        saveCloud();
+      });
+
+      const listCard = document.getElementById("prodListCard");
+      state.products.forEach((p) => {
+        const row = document.createElement("div");
+        row.className = "list-row";
+        const info = document.createElement("span");
+        info.textContent = `${p.icon} ${p.name} (${p.category})`;
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "btn btn-danger";
+        del.style.padding = "6px 10px";
+        del.style.fontSize = "0.78rem";
+        del.textContent = "حذف";
+        del.addEventListener("click", () => {
+          state.products = state.products.filter((item) => item.id !== p.id);
+          render();
+          saveCloud();
+        });
+        row.append(info, del);
+        listCard.appendChild(row);
+      });
     }
 
     function render() {
+      updateBadgeCount();
       renderCategories();
-      const remaining = state.cart.filter(c => !c.checked).length;
-      document.getElementById("listTabLabel").textContent = remaining ? `لستة المقاضي (${remaining})` : "لستة المقاضي";
-
-      const appEl = document.getElementById("app");
-
-      if (activeTab === "order") {
-        const items = activeCategory === "الكل"
-          ? state.products
-          : state.products.filter(p => p.category === activeCategory);
-
-        if (!items.length) {
-          appEl.innerHTML = `<div class="empty">لا توجد أصناف في هذا التصنيف.</div>`;
-          return;
-        }
-
-        appEl.innerHTML = `<div class="grid">${items.map(p => {
-          const unit = getUnit(p);
-          const cartItem = state.cart.find(c => c.key === `${p.id}__${unit}`);
-          const qty = cartItem ? cartItem.qty : 0;
-          const units = p.units && p.units.length ? p.units : ["حبة"];
-          return `
-            <div class="item-card ${qty > 0 ? "in-cart" : ""}">
-              <button class="tap-area" onclick="adjustQty('${p.id}', 1)">
-                <div class="icon-box">${p.icon.startsWith("http") || p.icon.startsWith("data:") ? `<img src="${p.icon}" alt="">` : p.icon}</div>
-                <div class="item-name">${p.name}</div>
-              </button>
-              <select class="unit-sel" onchange="changeProductUnit('${p.id}', this.value)">
-                ${units.map(u => `<option value="${u}" ${u === unit ? "selected" : ""}>${u}</option>`).join("")}
-              </select>
-              <div class="qty-row">
-                <button class="qty-btn minus" onclick="adjustQty('${p.id}', -1)">-</button>
-                <span class="qty-num">${qty}</span>
-                <button class="qty-btn plus" onclick="adjustQty('${p.id}', 1)">+</button>
-              </div>
-            </div>
-          `;
-        }).join("")}</div>`;
-      } else if (activeTab === "list") {
-        if (!state.cart.length) {
-          appEl.innerHTML = `<div class="empty">لا توجد طلبات حالياً في لستة المقاضي.</div>`;
-          return;
-        }
-        const grouped = {};
-        for (const item of state.cart) {
-          const g = item.category || "عام";
-          if (!grouped[g]) grouped[g] = [];
-          grouped[g].push(item);
-        }
-        appEl.innerHTML = `
-          <div class="actions-bar">
-            <button class="btn btn-muted" onclick="clearChecked()">مسح المشطوب</button>
-            <button class="btn btn-danger" onclick="clearAllCart()">تفريغ الكل</button>
-          </div>
-          ${Object.entries(grouped).map(([cat, rows]) => `
-            <div class="list-group">
-              <div class="list-group-title">${cat}</div>
-              ${rows.map(r => `
-                <div class="list-row">
-                  <label class="list-left" onclick="toggleCheck('${r.key.replace(/'/g, "\\'")}')">
-                    <input type="checkbox" ${r.checked ? "checked" : ""} onclick="event.stopPropagation(); toggleCheck('${r.key.replace(/'/g, "\\'")}')" />
-                    <span>${r.icon}</span>
-                    <span class="${r.checked ? "checked-text" : ""}"><strong>${r.name}</strong></span>
-                  </label>
-                  <span class="badge">${r.qty} ${r.unit}</span>
-                </div>
-              `).join("")}
-            </div>
-          `).join("")}
-        `;
-      } else {
-        const catOptions = state.categories.filter(c => c !== "الكل");
-        appEl.innerHTML = `
-          <div class="card">
-            <h3>إضافة تصنيف جديد</h3>
-            <div style="display:flex;gap:8px;">
-              <input id="newCatName" placeholder="مثال: مخبوزات أو مشروبات" style="flex:1;padding:9px 11px;border-radius:10px;border:1px solid var(--border);" />
-              <button class="btn btn-primary" onclick="addCategory()">إضافة</button>
-            </div>
-          </div>
-          <form class="card" onsubmit="addProduct(event)">
-            <h3>إضافة صنف جديد</h3>
-            <div class="field">
-              <label>اسم الصنف</label>
-              <input id="prodName" required placeholder="مثال: لبن" />
-            </div>
-            <div class="field">
-              <label>أيقونة (إيموجي)</label>
-              <input id="prodIcon" placeholder="مثال: 🥛 أو 🧀" />
-            </div>
-            <div class="field">
-              <label>التصنيف</label>
-              <select id="prodCat">
-                ${catOptions.map(c => `<option value="${c}">${c}</option>`).join("")}
-              </select>
-            </div>
-            <div class="field">
-              <label>الوحدات (افصل بينها بفاصلة)</label>
-              <input id="prodUnits" placeholder="كيلو, كرتون صغير, كرتون كبير, ريال" />
-            </div>
-            <button class="btn btn-primary" type="submit">حفظ الصنف</button>
-          </form>
-          <div class="card">
-            <h3>الأصناف الحالية (${state.products.length})</h3>
-            ${state.products.map(p => `
-              <div class="list-row">
-                <span>${p.icon} <strong>${p.name}</strong> <small style="color:var(--muted)">(${p.category})</small></span>
-                <button class="btn btn-danger" style="padding:6px 10px;font-size:0.78rem;" onclick="deleteProduct('${p.id}')">حذف</button>
-              </div>
-            `).join("")}
-          </div>
-        `;
-      }
+      if (activeTab === "order") renderOrder();
+      else if (activeTab === "list") renderList();
+      else renderSettings();
     }
 
     render();
