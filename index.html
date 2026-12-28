@@ -165,6 +165,34 @@
       measurementId: "G-L85ZY1L8LY"
     };
 
+    const ICON_BY_NAME = {
+      "حليب": "🥛",
+      "لبن": "🥛",
+      "خبز": "🍞",
+      "بندورة": "🍅",
+      "طماطم": "🍅",
+      "خيار": "🥒",
+      "بصل": "🧅",
+      "بطاطس": "🥔",
+      "بطاطا": "🥔",
+      "تفاح": "🍎",
+      "برتقال": "🍊",
+      "موز": "🍌",
+      "رز": "🍚",
+      "زيت": "🫗",
+      "سكر": "🧂",
+      "شاي": "🍵",
+      "دجاج": "🍗",
+      "بيض": "🥚",
+      "مناديل": "🧻"
+    };
+
+    function resolveIcon(name, currentIcon) {
+      const cleanName = (name || "").trim();
+      const hasCustomIcon = currentIcon && currentIcon !== "🛍️";
+      return hasCustomIcon ? currentIcon : (ICON_BY_NAME[cleanName] || currentIcon || "🛍️");
+    }
+
     const DEFAULT_CATEGORIES = ["الكل", "ألبان ومخبوزات", "خضار وفواكه", "مواد غذائية", "لحوم وبيض", "منظفات"];
     const DEFAULT_PRODUCTS = [
       { id: "milk", name: "حليب", icon: "🥛", category: "ألبان ومخبوزات", units: ["علبة", "كرتون صغير", "كرتون كبير"] },
@@ -234,11 +262,25 @@
       const d = snap.data() || {};
       const hasP = Array.isArray(d.products) && d.products.length > 0;
       const hasC = Array.isArray(d.categories) && d.categories.length > 0;
-      state.products = hasP ? d.products : [...DEFAULT_PRODUCTS];
+
+      const rawProducts = hasP ? d.products : [...DEFAULT_PRODUCTS];
+      let iconsUpdated = false;
+      state.products = rawProducts.map((p) => {
+        const icon = resolveIcon(p.name, p.icon);
+        if (icon !== p.icon) iconsUpdated = true;
+        return { ...p, icon };
+      });
+
       state.categories = hasC ? d.categories : [...DEFAULT_CATEGORIES];
-      state.cart = Array.isArray(d.cart) ? d.cart : [];
+      const rawCart = Array.isArray(d.cart) ? d.cart : [];
+      state.cart = rawCart.map((c) => {
+        const icon = resolveIcon(c.name, c.icon);
+        if (icon !== c.icon) iconsUpdated = true;
+        return { ...c, icon };
+      });
+
       state.products.forEach((p) => { if (p.category && !state.categories.includes(p.category)) state.categories.push(p.category); });
-      if (!hasP || !hasC) saveCloud();
+      if (!hasP || !hasC || iconsUpdated) saveCloud();
       render();
     }, (e) => {
       syncDot.classList.add("offline");
@@ -267,12 +309,13 @@
       const unit = getUnit(p);
       const key = `${productId}__${unit}`;
       const idx = state.cart.findIndex((c) => c.key === key);
+      const icon = resolveIcon(p.name, p.icon);
       if (idx === -1 && delta > 0) {
-        state.cart.push({ key, productId, name: p.name, icon: p.icon || "🛍️", category: p.category || "عام", unit, qty: delta, checked: false });
+        state.cart.push({ key, productId, name: p.name, icon, category: p.category || "عام", unit, qty: delta, checked: false });
       } else if (idx !== -1) {
         const next = state.cart[idx].qty + delta;
         if (next <= 0) state.cart.splice(idx, 1);
-        else { state.cart[idx].qty = next; state.cart[idx].checked = false; }
+        else { state.cart[idx].qty = next; state.cart[idx].checked = false; state.cart[idx].icon = icon; }
       }
       flashedId = productId;
       if (delta > 0) toast(`تمت إضافة ${p.name} (${unit})`);
@@ -305,6 +348,7 @@
         const cartItem = state.cart.find((c) => c.key === `${p.id}__${unit}`);
         const qty = cartItem ? cartItem.qty : 0;
         const units = p.units && p.units.length ? p.units : ["حبة"];
+        const icon = resolveIcon(p.name, p.icon);
 
         const card = document.createElement("div");
         card.className = `item-card ${totalForProduct > 0 ? "in-cart" : ""} ${flashedId === p.id ? "flash" : ""}`;
@@ -318,7 +362,7 @@
 
         const tap = document.createElement("button");
         tap.type = "button"; tap.className = "tap-area";
-        tap.innerHTML = `<div class="icon-box">${p.icon || "🛍️"}</div><div class="item-name">${p.name}</div>`;
+        tap.innerHTML = `<div class="icon-box">${icon}</div><div class="item-name">${p.name}</div>`;
         tap.addEventListener("click", () => adjustQty(p.id, 1));
 
         const sel = document.createElement("select");
@@ -364,7 +408,8 @@
           const left = document.createElement("label"); left.className = "list-left";
           const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = Boolean(r.checked);
           cb.addEventListener("change", () => { r.checked = cb.checked; render(); saveCloud(); });
-          const txt = document.createElement("span"); txt.className = r.checked ? "checked-text" : ""; txt.textContent = `${r.icon || "🛍️"} ${r.name}`;
+          const icon = resolveIcon(r.name, r.icon);
+          const txt = document.createElement("span"); txt.className = r.checked ? "checked-text" : ""; txt.textContent = `${icon} ${r.name}`;
           left.append(cb, txt);
           const badge = document.createElement("span"); badge.className = "badge"; badge.textContent = `${r.qty} ${r.unit}`;
           row.append(left, badge); grp.appendChild(row);
@@ -395,7 +440,8 @@
       document.getElementById("addProd").addEventListener("submit", (e) => {
         e.preventDefault();
         const name = document.getElementById("pName").value.trim();
-        const icon = document.getElementById("pIcon").value.trim() || "🛍️";
+        const rawIcon = document.getElementById("pIcon").value.trim();
+        const icon = resolveIcon(name, rawIcon || "🛍️");
         const category = document.getElementById("pCat").value;
         const units = (document.getElementById("pUnits").value || "").split(",").map((s) => s.trim()).filter(Boolean);
         if (!name) return;
@@ -405,7 +451,8 @@
       const listEl = document.getElementById("pList");
       state.products.forEach((p) => {
         const row = document.createElement("div"); row.className = "list-row";
-        row.innerHTML = `<span>${p.icon || "🛍️"} ${p.name} <small style="color:var(--muted)">(${p.category})</small></span>`;
+        const icon = resolveIcon(p.name, p.icon);
+        row.innerHTML = `<span>${icon} ${p.name} <small style="color:var(--muted)">(${p.category})</small></span>`;
         const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-danger"; del.style.padding = "6px 10px"; del.textContent = "حذف";
         del.addEventListener("click", () => { state.products = state.products.filter((x) => x.id !== p.id); render(); saveCloud(); });
         row.appendChild(del); listEl.appendChild(row);
