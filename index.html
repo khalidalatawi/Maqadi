@@ -249,6 +249,23 @@
     }
     .nav-btn.active { color: var(--primary); }
     .empty { text-align: center; color: var(--muted); padding: 36px 16px; }
+    #toast {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 50;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
@@ -262,6 +279,7 @@
 
   <div id="categoryBar" class="cats"></div>
   <main id="app" class="container"></main>
+  <div id="toast"></div>
 
   <nav class="bottom-nav">
     <button class="nav-btn active" data-tab="order" onclick="switchTab('order')">
@@ -296,10 +314,10 @@
     const db = getFirestore(app);
     const docRef = doc(db, "maqadi", "shared_data");
 
-    const DEFAULT_CATEGORIES = ["الكل", "ألبان وخبز", "خضار وفواكه", "مواد غذائية", "لحوم وبيض", "منظفات"];
+    const DEFAULT_CATEGORIES = ["الكل", "ألبان ومخبوزات", "خضار وفواكه", "مواد غذائية", "لحوم وبيض", "منظفات"];
     const DEFAULT_PRODUCTS = [
-      { id: "milk", name: "حليب", icon: "🥛", category: "ألبان وخبز", units: ["علبة", "كرتون صغير", "كرتون كبير"] },
-      { id: "bread", name: "خبز", icon: "🍞", category: "ألبان وخبز", units: ["ريال", "ريالين", "3 ريال", "كيس"] },
+      { id: "milk", name: "حليب", icon: "🥛", category: "ألبان ومخبوزات", units: ["علبة", "كرتون صغير", "كرتون كبير"] },
+      { id: "bread", name: "خبز", icon: "🍞", category: "ألبان ومخبوزات", units: ["ريال", "ريالين", "3 ريال", "كيس"] },
       { id: "tomato", name: "بندورة", icon: "🍅", category: "خضار وفواكه", units: ["كيلو", "كرتون صغير", "كرتون كبير"] },
       { id: "apple", name: "تفاح", icon: "🍎", category: "خضار وفواكه", units: ["كيلو", "صندوق"] },
       { id: "orange", name: "برتقال", icon: "🍊", category: "خضار وفواكه", units: ["كيلو", "كيس"] },
@@ -314,45 +332,78 @@
     ];
 
     let state = {
-      categories: DEFAULT_CATEGORIES,
-      products: DEFAULT_PRODUCTS,
-      cart: [] // { key, productId, name, icon, category, unit, qty, checked }
+      categories: [...DEFAULT_CATEGORIES],
+      products: [...DEFAULT_PRODUCTS],
+      cart: []
     };
     let activeTab = "order";
     let activeCategory = "الكل";
     let selectedUnits = {};
+    let isSaving = false;
+    let toastTimer = null;
 
     const syncDot = document.getElementById("syncDot");
     const syncText = document.getElementById("syncText");
 
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.style.opacity = "1";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.opacity = "0"; }, 1400);
+    }
+
     async function saveCloud() {
+      isSaving = true;
+      syncText.textContent = "جاري الحفظ...";
       try {
         await setDoc(docRef, {
           categories: state.categories,
           products: state.products,
           cart: state.cart,
           updatedAt: Date.now()
-        });
+        }, { merge: true });
+        syncDot.classList.remove("offline");
+        syncText.textContent = "متزامن";
       } catch (e) {
         console.error(e);
         syncText.textContent = "خطأ حفظ";
         syncDot.classList.add("offline");
+      } finally {
+        setTimeout(() => { isSaving = false; }, 400);
       }
     }
 
     onSnapshot(docRef, (snap) => {
+      if (isSaving) return;
       syncDot.classList.remove("offline");
       syncText.textContent = "متزامن";
-      if (snap.exists()) {
-        const data = snap.data();
-        state.categories = Array.isArray(data.categories) && data.categories.length ? data.categories : DEFAULT_CATEGORIES;
-        state.products = Array.isArray(data.products) && data.products.length ? data.products : DEFAULT_PRODUCTS;
-        state.cart = Array.isArray(data.cart) ? data.cart : [];
-        render();
-      } else {
+
+      if (!snap.exists()) {
         saveCloud();
         render();
+        return;
       }
+
+      const data = snap.data() || {};
+      const hasProducts = Array.isArray(data.products) && data.products.length > 0;
+      const hasCategories = Array.isArray(data.categories) && data.categories.length > 0;
+
+      state.products = hasProducts ? data.products : [...DEFAULT_PRODUCTS];
+      state.categories = hasCategories ? data.categories : [...DEFAULT_CATEGORIES];
+      state.cart = Array.isArray(data.cart) ? data.cart : [];
+
+      for (const p of state.products) {
+        if (p.category && !state.categories.includes(p.category)) {
+          state.categories.push(p.category);
+        }
+      }
+
+      if (!hasProducts || !hasCategories) {
+        saveCloud();
+      }
+      render();
     }, (err) => {
       console.error(err);
       syncDot.classList.add("offline");
@@ -377,6 +428,7 @@
 
     window.changeProductUnit = function(productId, unit) {
       selectedUnits[productId] = unit;
+      render();
     };
 
     window.adjustQty = function(productId, delta) {
@@ -405,6 +457,7 @@
           state.cart[idx].checked = false;
         }
       }
+      if (delta > 0) showToast(`تمت إضافة ${product.name} (${unit})`);
       render();
       saveCloud();
     };
@@ -455,6 +508,7 @@
         units
       });
       e.target.reset();
+      showToast(`تم حفظ ${name}`);
       render();
       saveCloud();
     };
@@ -486,9 +540,14 @@
           ? state.products
           : state.products.filter(p => p.category === activeCategory);
 
+        if (!items.length) {
+          appEl.innerHTML = `<div class="empty">لا توجد أصناف في هذا التصنيف.</div>`;
+          return;
+        }
+
         appEl.innerHTML = `<div class="grid">${items.map(p => {
           const unit = getUnit(p);
-          const cartItem = state.cart.find(c => c.key === `${p.id}__${unit}`) || state.cart.find(c => c.productId === p.id);
+          const cartItem = state.cart.find(c => c.key === `${p.id}__${unit}`);
           const qty = cartItem ? cartItem.qty : 0;
           const units = p.units && p.units.length ? p.units : ["حبة"];
           return `
